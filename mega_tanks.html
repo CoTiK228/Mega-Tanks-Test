@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Mega Tanks</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a0f14;font-family:'Segoe UI',Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;}
+  #game{position:fixed;inset:0;}
+  canvas{display:block;}
+  /* ===== HUD ===== */
+  #hud{position:fixed;inset:0;pointer-events:none;display:none;}
+  #score{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;padding:8px 20px;border-radius:12px;font-size:18px;font-weight:bold;letter-spacing:1px;}
+  #score .b{color:#6fc3ff}#score .r{color:#ff7a7a}
+  #feed{position:absolute;top:60px;right:10px;width:230px;display:flex;flex-direction:column;gap:4px;}
+  .feedItem{background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:5px 9px;border-radius:8px;border-left:3px solid #888;}
+  .feedItem.blue{border-left-color:#6fc3ff}.feedItem.red{border-left-color:#ff7a7a}.feedItem.gold{border-left-color:#ffd75e}
+  #playerInfo{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(440px,80vw);background:rgba(0,0,0,.55);border-radius:14px;padding:10px 14px;color:#fff;}
+  #pTop{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;}
+  #pTop .nick{color:#ffd75e;font-weight:bold}
+  .barWrap{height:14px;background:#222;border-radius:7px;overflow:hidden;margin-bottom:5px;}
+  #hpBar{height:100%;background:linear-gradient(90deg,#35d07f,#7CFC9A);width:100%;transition:width .15s;}
+  #rlBar{height:100%;background:linear-gradient(90deg,#4aa8ff,#9fd4ff);width:100%;}
+  #tankLabel{font-size:12px;color:#ccc;}
+  #fireBtn{position:absolute;right:24px;bottom:110px;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6a6a,#b31111);border:3px solid #ff9c9c;color:#fff;font-size:20px;font-weight:bold;display:flex;align-items:center;justify-content:center;pointer-events:auto;box-shadow:0 4px 18px rgba(255,0,0,.4);}
+  #respawnMsg{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);background:rgba(120,0,0,.75);color:#fff;font-size:22px;font-weight:bold;padding:16px 26px;border-radius:14px;display:none;text-align:center;}
+  #hintMove{position:absolute;bottom:14px;left:14px;color:rgba(255,255,255,.55);font-size:12px;}
+  #endScreen{position:absolute;inset:0;background:rgba(5,10,20,.88);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;text-align:center;pointer-events:auto;}
+  #endTitle{font-size:38px;font-weight:900;letter-spacing:2px;}
+  #endStats{font-size:17px;color:#cfe3ff;line-height:1.7;}
+  #toHangarBtn{margin-top:8px;padding:14px 38px;font-size:20px;font-weight:bold;background:linear-gradient(180deg,#4aa8ff,#1f6fd0);color:#fff;border:none;border-radius:12px;cursor:pointer;}
+  /* ===== JOYSTICK ===== */
+  #joyBase{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);display:none;pointer-events:none;}
+  #joyKnob{position:fixed;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.4);display:none;pointer-events:none;}
+  /* ===== HANGAR ===== */
+  #hangar{position:fixed;inset:0;background:radial-gradient(1200px 700px at 50% 20%,#1b2b3d,#0a0f14 75%);display:flex;flex-direction:column;align-items:center;overflow-y:auto;padding:14px 12px 30px;color:#e8eef5;}
+  #hTitle{font-size:30px;font-weight:900;letter-spacing:3px;color:#fff;margin:4px 0 2px;}
+  #hTitle span{color:#4aa8ff}
+  #hSub{font-size:12px;color:#8aa3bd;margin-bottom:10px;}
+  .card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px 14px;width:min(560px,94vw);}
+  .cardTitle{font-size:14px;font-weight:bold;color:#9fc6ff;margin-bottom:8px;letter-spacing:1px;}
+  #nickRow{display:flex;gap:8px;align-items:center;}
+  #nickInput{flex:1;background:#0d1520;border:1px solid #2c4258;color:#fff;padding:10px 12px;border-radius:9px;font-size:16px;outline:none;}
+  #nickSave{padding:10px 16px;background:#2c4258;color:#fff;border:none;border-radius:9px;font-weight:bold;cursor:pointer;}
+  #tankBox{margin-top:12px;}
+  #tkName{font-size:26px;font-weight:900;text-align:center;}
+  #tkTier{text-align:center;font-size:13px;color:#8aa3bd;margin-bottom:8px;}
+  #tkBadge{display:inline-block;padding:2px 12px;border-radius:20px;font-size:12px;font-weight:bold;margin-left:8px;vertical-align:middle;}
+  .badgePremium{background:linear-gradient(180deg,#ffd75e,#c8930a);color:#3a2a00;}
+  .badgeLock{background:#3a3f47;color:#aab;}
+  .statsGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:15px;margin-top:6px;}
+  .statsGrid b{color:#fff}
+  #lockedMsg{text-align:center;font-size:14px;margin-top:10px;font-weight:bold;min-height:18px;}
+  #xpRow{margin-top:12px;}
+  #xpLabel{font-size:13px;color:#9fc6ff;margin-bottom:4px;}
+  #xpBarWrap{height:16px;background:#0d1520;border-radius:8px;overflow:hidden;border:1px solid #2c4258;}
+  #xpBar{height:100%;background:linear-gradient(90deg,#7a4aff,#c9a6ff);width:0%;}
+  #navRow{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 4px;}
+  .navBtn{width:46px;height:46px;border-radius:50%;background:#1c2c3f;border:1px solid #3d5570;color:#fff;font-size:22px;font-weight:bold;cursor:pointer;}
+  #dots{display:flex;gap:7px;justify-content:center;margin-top:8px;flex-wrap:wrap;}
+  .dot{width:11px;height:11px;border-radius:50%;background:#2c4258;cursor:pointer;}
+  .dot.on{outline:2px solid #fff;}
+  .dot.prem{background:#c8930a}
+  .dot.lock{opacity:.4}
+  #fightBtn{margin-top:14px;padding:16px 60px;font-size:22px;font-weight:900;letter-spacing:2px;background:linear-gradient(180deg,#ff6a3d,#d63a0a);color:#fff;border:none;border-radius:14px;cursor:pointer;box-shadow:0 6px 20px rgba(255,90,20,.35);}
+  #fightBtn:disabled{background:#333a44;color:#778;box-shadow:none;cursor:not-allowed;}
+  #codeBox{margin-top:12px;}
+  #codeRow{display:flex;gap:8px;}
+  #codeInput{flex:1;background:#0d1520;border:1px solid #2c4258;color:#fff;padding:10px 12px;border-radius:9px;font-size:15px;outline:none;text-transform:uppercase;}
+  #codeBtn{padding:10px 16px;background:linear-gradient(180deg,#7a4aff,#5a2fd0);color:#fff;border:none;border-radius:9px;font-weight:bold;cursor:pointer;}
+  #codeMsg{font-size:13px;margin-top:7px;min-height:17px;}
+  #codeHint{font-size:11px;color:#647d95;margin-top:6px;line-height:1.5;}
+  #resetBtn{margin-top:10px;background:none;border:1px solid #5a2f3a;color:#c97a8a;font-size:12px;padding:7px 14px;border-radius:8px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <div id="score"></div>
+  <div id="feed"></div>
+  <div id="playerInfo">
+    <div id="pTop"><span class="nick" id="pNick"></span><span id="pScore"></span></div>
+    <div class="barWrap"><div id="hpBar"></div></div>
+    <div class="barWrap" style="height:8px"><div id="rlBar"></div></div>
+    <div id="tankLabel"></div>
+  </div>
+  <div id="fireBtn">ОГОНЬ</div>
+  <div id="respawnMsg"></div>
+  <div id="hintMove">Движение — левая половина экрана / WASD. Выстрел — кнопка или ПРОБЕЛ</div>
+  <div id="endScreen">
+    <div id="endTitle"></div>
+    <div id="endStats"></div>
+    <button id="toHangarBtn">В АНГАР</button>
+  </div>
+</div>
+<div id="joyBase"></div><div id="joyKnob"></div>
+
+<div id="hangar">
+  <div id="hTitle">MEGA <span>TANKS</span></div>
+  <div id="hSub">АНГАР &middot; прокачка &middot; бонус-коды</div>
+
+  <div class="card">
+    <div class="cardTitle">ТВОЙ НИК</div>
+    <div id="nickRow">
+      <input id="nickInput" maxlength="16" placeholder="Введи ник...">
+      <button id="nickSave">ОК</button>
+    </div>
+  </div>
+
+  <div class="card" id="tankBox">
+    <div class="cardTitle">ВЫБОР ТАНКА</div>
+    <div id="tkName"></div>
+    <div id="tkTier"></div>
+    <div class="statsGrid" id="tkStats"></div>
+    <div id="lockedMsg"></div>
+    <div id="xpRow">
+      <div id="xpLabel"></div>
+      <div id="xpBarWrap"><div id="xpBar"></div></div>
+    </div>
+    <div id="navRow">
+      <button class="navBtn" id="prevBtn">&lsaquo;</button>
+      <button class="navBtn" id="nextBtn">&rsaquo;</button>
+    </div>
+    <div id="dots"></div>
+    <button id="fightBtn">В БОЙ!</button>
+  </div>
+
+  <div class="card" id="codeBox">
+    <div class="cardTitle">&#127873; БОНУС-КОДЫ</div>
+    <div id="codeRow">
+      <input id="codeInput" maxlength="20" placeholder="Введи код...">
+      <button id="codeBtn">Активировать</button>
+    </div>
+    <div id="codeMsg"></div>
+    <div id="codeHint">Подсказка: попробуй MEGATANK, TANKFEST, IS3NOW, FIREPOWER, ALISA500, STARTBOOST. Ходят слухи, что где-то существует секретный код, открывающий премиум-танк...</div>
+  </div>
+
+  <button id="resetBtn">Сбросить прогресс</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ================== ДАННЫЕ ТАНКОВ ==================
+const TANKS=[
+ {name:'МС-1', hp:250, pen:25,  dmg:[20,25],  armor:15,  reload:3.5, speed:8,  unlock:0},
+ {name:'Т-26', hp:410, pen:50,  dmg:[45,45],  armor:45,  reload:3.0, speed:8.5,unlock:300},
+ {name:'БТ-5', hp:560, pen:69,  dmg:[60,70],  armor:60,  reload:4.2, speed:12, unlock:800},
+ {name:'БТ-7', hp:650, pen:70,  dmg:[75,85],  armor:59,  reload:3.9, speed:14, unlock:1500},
+ {name:'КВ-1', hp:950, pen:105, dmg:[95,120], armor:115, reload:7.4, speed:6.5,unlock:2500},
+ {name:'ИС-1', hp:1100,pen:125, dmg:[145,165],armor:123, reload:8.9, speed:7,  unlock:3800},
+ {name:'ИС-2', hp:1500,pen:151, dmg:[210,210],armor:150, reload:10.5,speed:7.5,unlock:5400},
+ {name:'ИС-3', hp:2100,pen:220, dmg:[245,350],armor:210, reload:12.3,speed:8,  unlock:7500},
+ {name:'ИС-6', hp:2300,pen:245, dmg:[500,547],armor:220, reload:16.7,speed:9,  unlock:null, premium:true}
+];
+const PUBLIC_CODES=[['MEGATANK',1000],['TANKFEST',2500],['IS3NOW',3000],['FIREPOWER',1500],['ALISA500',500],['STARTBOOST',250]];
+const SECRET_CODE='MIRONKRUTOI';
+const BOT_NAMES=['Гром','Сокол','Барс','Тайфун','Витязь','Стрела','Кремень','Ураган','Молот','Ястреб','Циклон','Дозор','Клинок','Буран','Скиф','Ворон'];
+const BLUE=0x3a7bd5, RED=0xd53a3a, PREMCOL=0xc8930a;
+
+// ================== СОХРАНЕНИЕ ==================
+let S;
+try{S=JSON.parse(localStorage.getItem('mt_save')||'{}')||{};}catch(e){S={};}
+if(typeof S!=='object'||!S)S={};
+S.xp=S.xp||0; S.unlocked=S.unlocked||0; S.premium=!!S.premium; S.nick=S.nick||'Игрок'; S.usedCodes=S.usedCodes||[];
+function save(){try{localStorage.setItem('mt_save',JSON.stringify(S));}catch(e){}}
+
+// ================== СЦЕНА ==================
+let scene,camera,renderer;
+let tanks=[],shells=[],fx=[],obstacles=[];
+let player=null;
+let state='hangar';
+let blueScore=0,redScore=0,matchOver=false,fragCount=0;
+let keys={};
+
+function init3D(){
+  scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x87b5e0);
+  scene.fog=new THREE.Fog(0x87b5e0,80,220);
+  camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,500);
+  camera.position.set(0,10,55);
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  document.getElementById('game').appendChild(renderer.domElement);
+  const hemi=new THREE.HemisphereLight(0xdfeaff,0x3a4a30,0.9);scene.add(hemi);
+  const sun=new THREE.DirectionalLight(0xfff2d8,0.9);sun.position.set(40,70,20);scene.add(sun);
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  buildMap();
+  animate();
+}
+
+function buildMap(){
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(140,140),new THREE.MeshLambertMaterial({color:0x5c8a3c}));
+  ground.rotation.x=-Math.PI/2;scene.add(ground);
+  for(let i=0;i<26;i++){
+    const p=new THREE.Mesh(new THREE.CircleGeometry(2+Math.random()*4,12),new THREE.MeshLambertMaterial({color:0x517c35}));
+    p.rotation.x=-Math.PI/2;p.position.set((Math.random()-0.5)*120,0.02,(Math.random()-0.5)*120);scene.add(p);
+  }
+  // Гора
+  const mount=new THREE.Mesh(new THREE.ConeGeometry(20,15,7),new THREE.MeshLambertMaterial({color:0x7d7a72}));
+  mount.position.set(-38,7.5,-28);scene.add(mount);
+  const snow=new THREE.Mesh(new THREE.ConeGeometry(7,4.5,7),new THREE.MeshLambertMaterial({color:0xeef2f5}));
+  snow.position.set(-38,12.7,-28);scene.add(snow);
+  obstacles.push({x:-38,z:-28,r:20});
+  // Камни
+  const rockMat=new THREE.MeshLambertMaterial({color:0x8d8d86});
+  const rockSpots=[[-15,10],[18,22],[-5,-18],[30,-8],[-28,15],[10,-32],[38,28],[-10,35],[25,40],[-35,2],[40,-25],[5,12]];
+  for(const spot of rockSpots){
+    const r=new THREE.Mesh(new THREE.DodecahedronGeometry(1.6+Math.random()*1.6),rockMat);
+    r.position.set(spot[0],1.2,spot[1]);r.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
+    r.scale.y=0.75;scene.add(r);obstacles.push({x:spot[0],z:spot[1],r:2.6});
+  }
+  // Деревянные укрытия
+  const crateMat=new THREE.MeshLambertMaterial({color:0x9a6b3f});
+  const crateSpots=[[-8,24],[8,24],[-8,34],[8,34],[-20,-5],[-30,-8],[20,-20],[32,-18],[-22,-30],[12,45],[28,10],[-2,-40],[18,-40]];
+  for(const spot of crateSpots){
+    const c=new THREE.Mesh(new THREE.BoxGeometry(4,2.6,3),crateMat);
+    c.position.set(spot[0],1.3,spot[1]);c.rotation.y=Math.random()*Math.PI;scene.add(c);obstacles.push({x:spot[0],z:spot[1],r:2.6});
+  }
+}
+
+// ================== ТАНК ==================
+function makeTankMesh(def,teamColor){
+  const g=new THREE.Group();
+  const col=def.premium?PREMCOL:teamColor;
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.3,5.4),new THREE.MeshLambertMaterial({color:col}));
+  hull.position.y=1.0;g.add(hull);
+  const trMat=new THREE.MeshLambertMaterial({color:0x22262b});
+  const t1=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.9,5.8),trMat);t1.position.set(-1.7,0.55,0);g.add(t1);
+  const t2=t1.clone();t2.position.x=1.7;g.add(t2);
+  const turret=new THREE.Group();turret.position.y=2.0;g.add(turret);
+  const tc=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.35,0.95,14),new THREE.MeshLambertMaterial({color:def.premium?0xffd75e:col}));
+  turret.add(tc);
+  const mantlet=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.7,1.2),new THREE.MeshLambertMaterial({color:0x2f353c}));
+  mantlet.position.set(0,-0.05,1.2);turret.add(mantlet);
+  const barrel=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.2,4.2,10),new THREE.MeshLambertMaterial({color:0x3a4149}));
+  barrel.rotation.x=Math.PI/2;barrel.position.set(0,0,2.9);turret.add(barrel);
+  return {group:g,turret:turret};
+}
+function makeTag(t){
+  const cv=document.createElement('canvas');cv.width=256;cv.height=72;
+  const tex=new THREE.CanvasTexture(cv);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false}));
+  sp.scale.set(9,2.5,1);sp.renderOrder=10;
+  t.tagCv=cv;t.tagTex=tex;t.tagSp=sp;scene.add(sp);
+  drawTag(t);
+}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function drawTag(t){
+  const c=t.tagCv.getContext('2d');c.clearRect(0,0,256,72);
+  c.fillStyle='rgba(0,0,0,0.45)';roundRect(c,4,2,248,30,8);c.fill();
+  c.font='bold 19px Arial';c.textAlign='center';
+  c.fillStyle=t.def.premium?'#ffd75e':(t.team===0?'#9fd4ff':'#ffb0b0');
+  c.fillText(t.nick,128,25);
+  c.fillStyle='rgba(0,0,0,0.55)';roundRect(c,24,40,208,20,6);c.fill();
+  const ratio=Math.max(0,t.hp/t.maxHp);
+  if(ratio>0){c.fillStyle=t.team===0?'#35d07f':'#ff6a5a';roundRect(c,26,42,204*ratio,16,5);c.fill();}
+  t.tagTex.needsUpdate=true;
+}
+
+function pickBotTier(){
+  const maxIdx=Math.min(S.unlocked+1,7);
+  const lo=Math.max(0,maxIdx-2);
+  return lo+Math.floor(Math.random()*(maxIdx-lo+1));
+}
+function findSpawn(team){
+  for(let i=0;i<60;i++){
+    const x=(Math.random()-0.5)*90;
+    const z=team===0?(38+Math.random()*14):(-38-Math.random()*14);
+    let ok=true;
+    for(const o of obstacles){if((x-o.x)*(x-o.x)+(z-o.z)*(z-o.z)<(o.r+4)*(o.r+4)){ok=false;break;}}
+    if(ok)return {x:x,z:z};
+  }
+  return {x:0,z:team===0?45:-45};
+}
+function spawnTank(team,def,isPlayer,nick){
+  const mesh=makeTankMesh(def,team===0?BLUE:RED);
+  const p=findSpawn(team);
+  mesh.group.position.set(p.x,0,p.z);
+  const hullAngle=team===0?Math.PI:0;
+  mesh.group.rotation.y=hullAngle;
+  scene.add(mesh.group);
+  const t={mesh:mesh.group,turret:mesh.turret,def:def,hp:def.hp,maxHp:def.hp,team:team,
+    alive:true,cool:0,hullAngle:hullAngle,turretRel:0,isPlayer:isPlayer,nick:nick,
+    x:p.x,z:p.z,vx:0,vz:0,skill:0.55+Math.random()*0.45,strafeT:Math.random()*10,strafeDir:Math.random()<0.5?-1:1,respawnAt:0,respawnMsgOn:false};
+  tanks.push(t);
+  makeTag(t);
+  return t;
+}
+
+// ================== ГЕОМЕТРИЯ / ПОМОЩЬ ==================
+function losBlocked(x1,z1,x2,z2){
+  const dx=x2-x1,dz=z2-z1;const L2=dx*dx+dz*dz;
+  for(const o of obstacles){
+    let t=L2>0?((o.x-x1)*dx+(o.z-z1)*dz)/L2:0;t=Math.max(0,Math.min(1,t));
+    const px=x1+dx*t-o.x,pz=z1+dz*t-o.z;
+    if(px*px+pz*pz<o.r*o.r)return true;
+  }
+  return false;
+}
+function collide(pos,r){
+  for(const o of obstacles){
+    const dx=pos.x-o.x,dz=pos.z-o.z;const d2=dx*dx+dz*dz;const rr=o.r+r;
+    if(d2<rr*rr&&d2>0.001){const d=Math.sqrt(d2);pos.x=o.x+dx/d*rr;pos.z=o.z+dz/d*rr;}
+  }
+  pos.x=Math.max(-58,Math.min(58,pos.x));pos.z=Math.max(-58,Math.min(58,pos.z));
+}
+function tanksCollide(a,b){
+  if(a===b||!a.alive||!b.alive)return;
+  const dx=a.x-b.x,dz=a.z-b.z;const d2=dx*dx+dz*dz;const rr=4.4;
+  if(d2<rr*rr&&d2>0.001){const d=Math.sqrt(d2);const push=(rr-d)/2;
+    a.x+=dx/d*push;a.z+=dz/d*push;b.x-=dx/d*push;b.z-=dz/d*push;}
+}
+function angDiff(a,b){let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d;}
+
+// ================== СТРЕЛЬБА ==================
+function fire(t){
+  if(t.cool>0||!t.alive)return;
+  const wa=t.hullAngle+t.turretRel;
+  const dmg=Math.round(t.def.dmg[0]+Math.random()*(t.def.dmg[1]-t.def.dmg[0]));
+  const g=new THREE.Mesh(new THREE.SphereGeometry(0.32,8,8),new THREE.MeshBasicMaterial({color:t.def.premium&&t.isPlayer?0xffd75e:0xffd27a}));
+  const sx=t.x+Math.sin(wa)*4.8,sz=t.z+Math.cos(wa)*4.8;
+  g.position.set(sx,2.2,sz);scene.add(g);
+  shells.push({mesh:g,x:sx,z:sz,dx:Math.sin(wa),dz:Math.cos(wa),owner:t,dmg:dmg,pen:t.def.pen,life:2.6});
+  t.cool=t.def.reload;
+  if(t.isPlayer){
+    const f=new THREE.Mesh(new THREE.SphereGeometry(1.2,8,8),new THREE.MeshBasicMaterial({color:0xffc866,transparent:true,opacity:0.9}));
+    f.position.set(t.x+Math.sin(wa)*5.4,2.2,t.z+Math.cos(wa)*5.4);scene.add(f);
+    fx.push({mesh:f,life:0.12,type:'flash'});
+  }
+}
+function explode(x,z){
+  const f=new THREE.Mesh(new THREE.SphereGeometry(0.8,10,10),new THREE.MeshBasicMaterial({color:0xff8833,transparent:true,opacity:0.85}));
+  f.position.set(x,1.6,z);scene.add(f);
+  fx.push({mesh:f,life:0.35,type:'boom'});
+}
+function damage(target,owner,dmg,pen){
+  if(!target.alive)return;
+  const armor=target.def.armor;
+  let mult=1;
+  if(pen>=armor*1.05)mult=1;
+  else if(pen>=armor*0.8)mult=0.5;
+  else mult=0;
+  if(mult===0){
+    addFeed(owner.nick+' &#8594; '+target.nick+': РИКОШЕТ!',owner.team);
+    return;
+  }
+  target.hp=Math.max(0,target.hp-dmg*mult);
+  drawTag(target);
+  if(target.hp<=0)kill(target,owner);
+}
+function kill(target,owner){
+  target.alive=false;target.mesh.visible=false;target.tagSp.visible=false;
+  target.respawnAt=5;
+  explode(target.x,target.z);
+  if(owner.team===0)blueScore++;else redScore++;
+  addFeed(owner.nick+' уничтожил '+target.nick+' ('+target.def.name+')',owner.team,owner.def.premium);
+  if(owner.isPlayer){fragCount++;S.xp+=100;save();checkUnlocks();}
+  if(target.isPlayer){
+    target.respawnMsgOn=true;
+    document.getElementById('respawnMsg').style.display='block';
+  }
+}
+function respawn(t){
+  const p=findSpawn(t.team);
+  t.alive=true;t.hp=t.maxHp;t.x=p.x;t.z=p.z;t.cool=1;
+  t.mesh.position.set(p.x,0,p.z);t.mesh.visible=true;t.tagSp.visible=true;
+  t.hullAngle=t.team===0?Math.PI:0;t.mesh.rotation.y=t.hullAngle;
+  drawTag(t);
+  if(t.isPlayer){t.respawnMsgOn=false;document.getElementById('respawnMsg').style.display='none';}
+}
+
+// ================== ИИ ==================
+function updateBot(t,dt){
+  let best=null,bd=1e18;
+  for(const e of tanks){if(e.team!==t.team&&e.alive){const d=(e.x-t.x)*(e.x-t.x)+(e.z-t.z)*(e.z-t.z);if(d<bd){bd=d;best=e;}}}
+  if(!best)return;
+  const dist=Math.sqrt(bd);
+  const desiredDist=26+t.skill*14;
+  const ang=Math.atan2(best.x-t.x,best.z-t.z);
+  t.strafeT-=dt;
+  if(t.strafeT<0){t.strafeT=2+Math.random()*3;t.strafeDir=Math.random()<0.5?-1:1;}
+  let moveAng;
+  if(dist>desiredDist+6)moveAng=ang;
+  else if(dist<desiredDist-8)moveAng=ang+Math.PI;
+  else moveAng=ang+Math.PI/2*t.strafeDir;
+  const ax=t.x+Math.sin(moveAng)*7,az=t.z+Math.cos(moveAng)*7;
+  for(const o of obstacles){
+    if((ax-o.x)*(ax-o.x)+(az-o.z)*(az-o.z)<(o.r+3)*(o.r+3)){moveAng+=0.9*t.strafeDir;break;}
+  }
+  if(Math.abs(t.x)>50||Math.abs(t.z)>50)moveAng=Math.atan2(-t.x,-t.z);
+  const da=angDiff(moveAng,t.hullAngle);
+  t.hullAngle+=Math.max(-1.6*dt,Math.min(1.6*dt,da));
+  if(Math.abs(da)<0.9){t.x+=Math.sin(t.hullAngle)*t.def.speed*0.85*dt;t.z+=Math.cos(t.hullAngle)*t.def.speed*0.85*dt;}
+  const pos={x:t.x,z:t.z};collide(pos,2.4);t.x=pos.x;t.z=pos.z;
+  const lead=dist/100;
+  const want=Math.atan2(best.x+best.vx*lead-t.x,best.z+best.vz*lead-t.z)+(Math.random()-0.5)*0.06*(1.4-t.skill);
+  const ta=angDiff(want,t.hullAngle+t.turretRel);
+  t.turretRel+=Math.max(-2.2*dt,Math.min(2.2*dt,ta));
+  if(t.cool<=0&&Math.abs(ta)<0.08&&dist<95&&!losBlocked(t.x,t.z,best.x,best.z))fire(t);
+}
+
+// ================== ИГРОК ==================
+let joy={active:false,id:null,sx:0,sy:0,dx:0,dy:0};
+function bindControls(){
+  addEventListener('keydown',e=>{keys[e.code]=true;});
+  addEventListener('keyup',e=>{keys[e.code]=false;});
+  const fb=document.getElementById('fireBtn');
+  fb.addEventListener('touchstart',e=>{e.preventDefault();if(player&&player.alive)fire(player);});
+  fb.addEventListener('mousedown',()=>{if(player&&player.alive)fire(player);});
+  document.addEventListener('touchstart',e=>{
+    for(const tch of e.changedTouches){
+      const el=tch.target;
+      if(el.closest&&el.closest('#hangar,#endScreen,#fireBtn'))continue;
+      if(tch.clientX<innerWidth/2&&!joy.active){
+        joy.active=true;joy.id=tch.identifier;joy.sx=tch.clientX;joy.sy=tch.clientY;joy.dx=0;joy.dy=0;
+        const b=document.getElementById('joyBase'),k=document.getElementById('joyKnob');
+        b.style.display='block';k.style.display='block';
+        b.style.left=(joy.sx-60)+'px';b.style.top=(joy.sy-60)+'px';
+        k.style.left=(joy.sx-26)+'px';k.style.top=(joy.sy-26)+'px';
+      }
+    }
+  },{passive:false});
+  document.addEventListener('touchmove',e=>{
+    for(const tch of e.changedTouches){
+      if(joy.active&&tch.identifier===joy.id){
+        let dx=tch.clientX-joy.sx,dy=tch.clientY-joy.sy;
+        const d=Math.hypot(dx,dy);if(d>60){dx*=60/d;dy*=60/d;}
+        joy.dx=dx;joy.dy=dy;
+        const k=document.getElementById('joyKnob');k.style.left=(joy.sx+dx-26)+'px';k.style.top=(joy.sy+dy-26)+'px';
+      }
+    }
+    if(e.target&&(e.target.id==='game'||e.target.tagName==='CANVAS'))e.preventDefault();
+  },{passive:false});
+  document.addEventListener('touchend',e=>{
+    for(const tch of e.changedTouches){
+      if(tch.identifier===joy.id){joy.active=false;joy.dx=0;joy.dy=0;
+        document.getElementById('joyBase').style.display='none';
+        document.getElementById('joyKnob').style.display='none';}
+    }
+  });
+}
+function updatePlayer(dt){
+  let mx=0,mz=0,rot=0;
+  if(joy.active){mx=joy.dx/60;mz=-joy.dy/60;}
+  if(keys.KeyW)mz=1;if(keys.KeyS)mz=-1;if(keys.KeyA)rot=1;if(keys.KeyD)rot=-1;
+  if(keys.Space&&player.cool<=0)fire(player);
+  if(rot!==0){player.hullAngle+=rot*1.6*dt;}
+  else if(Math.abs(mx)+Math.abs(mz)>0.15){
+    const want=Math.atan2(mx,mz);
+    const da=angDiff(want,player.hullAngle);
+    player.hullAngle+=Math.max(-2.2*dt,Math.min(2.2*dt,da));
+    if(Math.abs(da)<1.1){player.x+=Math.sin(player.hullAngle)*player.def.speed*dt;player.z+=Math.cos(player.hullAngle)*player.def.speed*dt;}
+  }
+  const pos={x:player.x,z:player.z};collide(pos,2.4);player.x=pos.x;player.z=pos.z;
+  let best=null,bd=1e18;
+  for(const e of tanks){if(e.team===1&&e.alive){const d=(e.x-player.x)*(e.x-player.x)+(e.z-player.z)*(e.z-player.z);if(d<bd&&d<130*130){bd=d;best=e;}}}
+  if(best){
+    const dist=Math.sqrt(bd);const lead=dist/100;
+    const want=Math.atan2(best.x+best.vx*lead-player.x,best.z+best.vz*lead-player.z);
+    const ta=angDiff(want,player.hullAngle+player.turretRel);
+    player.turretRel+=Math.max(-2.5*dt,Math.min(2.5*dt,ta));
+  }
+}
+
+// ================== МИР ==================
+function updateWorld(dt){
+  for(const t of tanks){
+    if(!t.alive){
+      if(matchOver)continue;
+      t.respawnAt-=dt;
+      if(t.isPlayer&&t.respawnMsgOn)document.getElementById('respawnMsg').innerHTML='ТАНК УНИЧТОЖЕН<br>Возрождение через '+Math.max(1,Math.ceil(t.respawnAt))+' с';
+      if(t.respawnAt<=0)respawn(t);
+      continue;
+    }
+    const ox=t.x,oz=t.z;
+    if(t.isPlayer)updatePlayer(dt);else updateBot(t,dt);
+    t.vx=(t.x-ox)/dt;t.vz=(t.z-oz)/dt;
+    t.cool=Math.max(0,t.cool-dt);
+    t.mesh.position.set(t.x,0,t.z);t.mesh.rotation.y=t.hullAngle;
+    t.turret.rotation.y=t.turretRel;
+    t.tagSp.position.set(t.x,4.6,t.z);
+  }
+  for(let i=0;i<tanks.length;i++)for(let j=i+1;j<tanks.length;j++)tanksCollide(tanks[i],tanks[j]);
+  for(let i=shells.length-1;i>=0;i--){
+    const s=shells[i];
+    s.x+=s.dx*100*dt;s.z+=s.dz*100*dt;s.life-=dt;
+    s.mesh.position.set(s.x,2.2,s.z);
+    let dead=s.life<=0;
+    if(!dead)for(const o of obstacles){if((s.x-o.x)*(s.x-o.x)+(s.z-o.z)*(s.z-o.z)<(o.r+0.3)*(o.r+0.3)){dead=true;break;}}
+    if(!dead)for(const t of tanks){
+      if(!t.alive||t.team===s.owner.team)continue;
+      if((s.x-t.x)*(s.x-t.x)+(s.z-t.z)*(s.z-t.z)<6.76){damage(t,s.owner,s.dmg,s.pen);dead=true;break;}
+    }
+    if(dead){explode(s.x,s.z);scene.remove(s.mesh);shells.splice(i,1);}
+  }
+  for(let i=fx.length-1;i>=0;i--){
+    const f=fx[i];f.life-=dt;
+    if(f.type==='boom'){f.mesh.scale.multiplyScalar(1+4*dt);f.mesh.material.opacity=Math.max(0,f.life/0.35*0.85);}
+    if(f.life<=0){scene.remove(f.mesh);fx.splice(i,1);}
+  }
+  if(player){
+    const wa=player.hullAngle;
+    const tx=player.x-Math.sin(wa)*13,tz=player.z-Math.cos(wa)*13;
+    camera.position.lerp(new THREE.Vector3(tx,9,tz),0.08);
+    camera.lookAt(player.x+Math.sin(wa)*6,2.5,player.z+Math.cos(wa)*6);
+  }
+  updateHUD();
+}
+function updateHUD(){
+  document.getElementById('score').innerHTML='<span class="b">СИНИЕ '+blueScore+'</span> : <span class="r">'+redScore+' КРАСНЫЕ</span>';
+  if(player){
+    document.getElementById('hpBar').style.width=(player.hp/player.maxHp*100)+'%';
+    document.getElementById('rlBar').style.width=(100-player.cool/player.def.reload*100)+'%';
+    document.getElementById('pScore').textContent='Фрагов: '+fragCount;
+    document.getElementById('tankLabel').textContent=player.def.name+(player.def.premium?' · ПРЕМИУМ':'');
+  }
+  if(!matchOver&&(blueScore>=15||redScore>=15))endMatch();
+}
+function addFeed(text,team,gold){
+  const feed=document.getElementById('feed');
+  const d=document.createElement('div');
+  d.className='feedItem '+(gold?'gold':(team===0?'blue':'red'));
+  d.innerHTML=text;feed.prepend(d);
+  while(feed.children.length>5)feed.lastChild.remove();
+  setTimeout(()=>{if(d.parentNode)d.remove();},6000);
+}
+
+// ================== ЗАПУСК БОЯ ==================
+function startMatch(){
+  state='battle';blueScore=0;redScore=0;matchOver=false;fragCount=0;
+  document.getElementById('hangar').style.display='none';
+  document.getElementById('hud').style.display='block';
+  document.getElementById('endScreen').style.display='none';
+  document.getElementById('feed').innerHTML='';
+  document.getElementById('respawnMsg').style.display='none';
+  for(const t of tanks){scene.remove(t.mesh);scene.remove(t.tagSp);}
+  tanks=[];for(const s of shells)scene.remove(s.mesh);shells=[];for(const f of fx)scene.remove(f.mesh);fx=[];
+  const def=TANKS[selTier];
+  player=spawnTank(0,def,true,S.nick);
+  const names=BOT_NAMES.slice().sort(()=>Math.random()-0.5);
+  for(let i=0;i<6;i++)spawnTank(0,TANKS[pickBotTier()],false,names[i]+'_'+(10+Math.floor(Math.random()*90)));
+  for(let i=0;i<7;i++)spawnTank(1,TANKS[pickBotTier()],false,names[6+i]+'_'+(10+Math.floor(Math.random()*90)));
+  document.getElementById('pNick').textContent=S.nick+(def.premium?' \u{1F451}':'');
+}
+function nextUnlocked(){return S.unlocked<7?TANKS[S.unlocked+1]:null;}
+function checkUnlocks(){
+  while(S.unlocked<7&&S.xp>=TANKS[S.unlocked+1].unlock)S.unlocked++;
+  save();
+}
+function endMatch(){
+  matchOver=true;
+  const win=blueScore>=15;
+  const es=document.getElementById('endScreen');
+  document.getElementById('endTitle').textContent=win?'ПОБЕДА!':'ПОРАЖЕНИЕ';
+  document.getElementById('endTitle').style.color=win?'#7CFC9A':'#ff7a7a';
+  const next=nextUnlocked();
+  document.getElementById('endStats').innerHTML=
+    'Счёт: <b style="color:#6fc3ff">'+blueScore+'</b> : <b style="color:#ff7a7a">'+redScore+'</b><br>'+
+    'Твоих фрагов: <b>'+fragCount+'</b> &middot; Получено опыта: <b>+'+(fragCount*100)+' XP</b>'+
+    (next?'<br>Открыт новый танк: <b style="color:#c9a6ff">'+next.name+'!</b>':'');
+  es.style.display='flex';
+}
+
+// ================== АНГАР ==================
+let selTier=0;
+function canFight(){return selTier<S.unlocked||(selTier===8&&S.premium);}
+function initHangar(){
+  selTier=Math.min(S.unlocked,7);
+  const ni=document.getElementById('nickInput');
+  ni.value=S.nick;
+  document.getElementById('nickSave').onclick=()=>{
+    const n=ni.value.trim().slice(0,16);
+    if(n.length<2){msg('Ник должен быть от 2 символов','#ff9c9c');return;}
+    S.nick=n;save();msg('Ник сохранён: '+n,'#7CFC9A');
+  };
+  document.getElementById('prevBtn').onclick=()=>{selTier=(selTier+TANKS.length-1)%TANKS.length;renderHangar();};
+  document.getElementById('nextBtn').onclick=()=>{selTier=(selTier+1)%TANKS.length;renderHangar();};
+  document.getElementById('codeBtn').onclick=activateCode;
+  document.getElementById('codeInput').addEventListener('keydown',e=>{if(e.key==='Enter')activateCode();});
+  document.getElementById('fightBtn').onclick=()=>{if(canFight())startMatch();};
+  document.getElementById('toHangarBtn').onclick=()=>{save();location.reload();};
+  document.getElementById('resetBtn').onclick=()=>{
+    if(confirm('Точно сбросить весь прогресс, ник и коды?')){S={xp:0,unlocked:0,premium:false,nick:'Игрок',usedCodes:[]};save();location.reload();}
+  };
+  renderHangar();
+}
+function activateCode(){
+  const inp=document.getElementById('codeInput');
+  const code=inp.value.trim().toUpperCase();
+  const m=document.getElementById('codeMsg');
+  if(!code){m.textContent='Введи код.';m.style.color='#ff9c9c';return;}
+  if(S.usedCodes.includes(code)){m.textContent='Этот код уже активирован.';m.style.color='#ff9c9c';return;}
+  if(code===SECRET_CODE){
+    if(S.premium){m.textContent='Премиум уже получен!';m.style.color='#7CFC9A';return;}
+    S.premium=true;S.usedCodes.push(code);save();
+    m.innerHTML='\u2705 СЕКРЕТНЫЙ КОД ПРИНЯТ! Открыт премиум-танк <b>ИС-6</b> — он только твой, боты на нём не ездят!';
+    m.style.color='#ffd75e';inp.value='';renderHangar();return;
+  }
+  const pub=null;
+  for(const c of PUBLIC_CODES){if(c[0]===code){pub_set(c);return;}}
+  function pub_set(c){
+    S.xp+=c[1];S.usedCodes.push(code);save();checkUnlocks();
+    m.textContent='Код принят: +'+c[1]+' XP!';
+    m.style.color='#7CFC9A';inp.value='';renderHangar();
+  }
+  m.textContent='Неверный код. Проверь написание.';m.style.color='#ff9c9c';
+}
+function msg(t,c){const m=document.getElementById('codeMsg');m.textContent=t;m.style.color=c;}
+function renderHangar(){
+  const def=TANKS[selTier];
+  const isPremLocked=def.premium&&!S.premium;
+  const locked=selTier>S.unlocked&&!isPremLocked;
+  document.getElementById('tkName').innerHTML=def.name+
+    (def.premium?'<span id="tkBadge" class="badgePremium">ПРЕМИУМ</span>':(locked?'<span id="tkBadge" class="badgeLock">ЗАБЛОКИРОВАН</span>':''));
+  document.getElementById('tkTier').textContent=def.premium?'Особый премиум-танк · 8 уровень':'Уровень '+(selTier+1)+' из 8';
+  document.getElementById('tkStats').innerHTML=
+    '<div>ХП: <b>'+def.hp+'</b></div><div>Пробитие: <b>'+def.pen+' мм</b></div>'+
+    '<div>Урон: <b>'+(def.dmg[0]===def.dmg[1]?def.dmg[0]:def.dmg[0]+'\u2013'+def.dmg[1])+'</b></div><div>Броня: <b>'+def.armor+' мм</b></div>'+
+    '<div>Перезарядка: <b>'+def.reload+' с</b></div><div>Скорость: <b>'+def.speed+'</b></div>';
+  const lm=document.getElementById('lockedMsg');
+  if(isPremLocked){lm.innerHTML='\u{1F512} Открывается только секретным бонус-кодом. Найди его!';lm.style.color='#ffd75e';}
+  else if(locked){const need=TANKS[selTier].unlock;lm.innerHTML='\u{1F512} Нужно '+need+' XP (ещё '+Math.max(0,need-S.xp)+')';lm.style.color='#ff9c9c';}
+  else lm.innerHTML='';
+  const next=nextUnlocked();
+  if(next){
+    const prev=S.unlocked===0?0:TANKS[S.unlocked].unlock;
+    const pct=Math.max(0,Math.min(100,(S.xp-prev)/(next.unlock-prev)*100));
+    document.getElementById('xpLabel').textContent='Опыт: '+S.xp+' / '+next.unlock+' — до танка '+next.name+' осталось '+Math.max(0,next.unlock-S.xp)+' XP';
+    document.getElementById('xpBar').style.width=pct+'%';
+  } else {
+    document.getElementById('xpLabel').textContent=S.premium?'Ветка пройдена! Премиум ИС-6 в ангаре':'Ветка пройдена! Максимальный танк открыт.';
+    document.getElementById('xpBar').style.width='100%';
+  }
+  const dots=document.getElementById('dots');dots.innerHTML='';
+  TANKS.forEach((t,i)=>{
+    const d=document.createElement('div');
+    const lk=i>S.unlocked&&!(i===8&&S.premium);
+    d.className='dot'+(i===selTier?' on':'')+(t.premium?' prem':'')+(lk?' lock':'');
+    d.onclick=()=>{selTier=i;renderHangar();};dots.appendChild(d);
+  });
+  const fb=document.getElementById('fightBtn');
+  fb.disabled=!canFight();
+  fb.textContent=canFight()?'В БОЙ! ('+def.name+')':'ЗАБЛОКИРОВАНО';
+}
+
+// ================== ЦИКЛ ==================
+let last=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const now=performance.now();
+  const dt=Math.min(0.05,(now-(last||now))/1000);last=now;
+  if(state==='battle')updateWorld(dt);
+  renderer.render(scene,camera);
+}
+
+// ================== СТАРТ ==================
+init3D();
+bindControls();
+initHangar();
+if(!/Android|iPhone|iPad/i.test(navigator.userAgent)){
+  document.getElementById('fireBtn').style.bottom='30px';
+}
+</script>
+</body>
+</html>
